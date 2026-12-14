@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>成语接龙 · 华文小助手</title>
+<style>
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",sans-serif;
+    max-width:660px; margin:40px auto; padding:20px;
+    text-align:center; background:#fdf6ec;
+  }
+  #box{ font-size:42px; margin:30px 0; color:#8b4513; letter-spacing:8px; }
+  input{ width:55%; padding:12px; font-size:18px; border:1px solid #ccc; border-radius:6px; }
+  button{ padding:12px 20px; font-size:18px; margin-left:8px; cursor:pointer;
+          border:none; border-radius:6px; color:#fff; }
+  .btn-submit{ background:#2f9e44; }
+  .btn-hint{ background:#f08c00; }
+  button:disabled{ opacity:0.5; cursor:not-allowed; }
+  #tip{ min-height:32px; font-size:20px; font-weight:bold; margin:20px 0; }
+  .right{ color:#1a7f37; }
+  .wrong{ color:#d6336c; }
+  #score{ font-size:22px; color:#333; }
+
+  /* 角落的重开按钮 */
+  .btn-corner{
+    position: fixed;
+    bottom: 20px; right: 20px;
+    background: #1971c2;
+    font-size: 14px;
+    padding: 9px 16px;
+    opacity: 0.75;
+  }
+  .btn-corner:hover{ opacity: 1; }
+
+  /* 通关遮罩层 */
+  #overlay{
+    display: none;
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.55);
+    z-index: 9;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #overlay.show{ display: flex; }
+  #overlayText{
+    color: #fff;
+    font-size: 44px;
+    font-weight: bold;
+    margin-bottom: 30px;
+  }
+  .btn-again{
+    background: #2f9e44;
+    font-size: 22px;
+    padding: 16px 40px;
+  }
+</style>
+</head>
+<body>
+<h1>成语接龙 · 华文小助手</h1>
+<div id="box">愚公移山</div>
+<input id="ans" placeholder="接一个成语（首字 = 上一成语尾字）">
+<button id="btnSubmit" class="btn-submit" onclick="check()">✅ 提交</button>
+<button id="btnHint" class="btn-hint" onclick="hint()">💡 提示</button>
+<p id="tip"></p >
+<p id="score">得分：0 / 100</p >
+
+<button id="btnRestart" class="btn-corner" onclick="if(confirm('确定重开一局？得分将清零'))restart()">🔄 重开</button>
+
+<div id="overlay">
+  <p id="overlayText">🎉 满分通关！</p >
+  <button class="btn-again" onclick="restart()">🔄 再玩一局</button>
+</div>
+
+<script>
+// —— 状态变量（游戏的记忆）——
+let last = "山";                 // 待接的尾字（= 下一个成语的首字）
+let score = 0;                   // 得分
+let used = ["愚公移山"];         // 已用成语，防重复
+let gameOver = false;            // 是否通关
+let hintLevel = 0;               // 提示已揭示的字数（不含首字）
+let freeHintLeft = 2;            // 免费提示剩余次数（前 2 次免费）
+const TARGET_SCORE = 100;        // 满分（10 个成语）
+
+// —— 成语库（205 个常用成语）——
+const chengyuBank = [
+  "愚公移山","山清水秀","水落石出","出人头地","地大物博","博学多才","才高八斗","斗转星移","移花接木","木已成舟",
+  "舟车劳顿","顿开茅塞","塞翁失马","马到成功","功成名就","水到渠成","成千上万","万象更新","新陈代谢","谢天谢地",
+  "地久天长","长治久安","安居乐业","业精于勤","勤能补拙","道听途说","说长道短","短兵相接","接二连三","三心二意",
+  "一心一意","意气风发","发愤图强","强身健体","体贴入微","微不足道","事半功倍","行云流水","水滴石穿","穿针引线",
+  "一鸣惊人","一目了然","一丝不苟","异口同声","引人注目","迎刃而解","勇往直前","游刃有余","与众不同","语重心长",
+  "再接再厉","斩钉截铁","朝气蓬勃","志同道合","专心致志","自力更生","孜孜不倦","字里行间","走马观花","助人为乐",
+  "座无虚席","井井有条","九牛一毛","举一反三","聚精会神","开卷有益","刻苦钻研","苦尽甘来","理直气壮","力不从心",
+  "良师益友","柳暗花明","炉火纯青","络绎不绝","满载而归","妙笔生花","名副其实","目不转睛","精益求精","海阔天空",
+  "爱不释手","按部就班","百发百中","百花齐放","百折不挠","班门弄斧","半途而废","饱经风霜","背道而驰","闭门造车",
+  "别出心裁","别具一格","冰天雪地","不耻下问","不慌不忙","不假思索","不劳而获","不期而遇","不速之客","不学无术",
+  "不言而喻","不知所措","不约而同","层出不穷","称心如意","成竹在胸","乘风破浪","持之以恒","出类拔萃","出口成章",
+  "触类旁通","川流不息","寸步难行","大公无私","大惊小怪","大开眼界","大显身手","大有作为","得心应手","登峰造极",
+  "顶天立地","东张西望","独一无二","对答如流","耳目一新","翻天覆地","非同小可","废寝忘食","奋不顾身","丰富多彩",
+  "风和日丽","风平浪静","高枕无忧","各抒己见","刮目相看","光明磊落","鬼斧神工","好高骛远","画龙点睛","欢天喜地",
+  "焕然一新","恍然大悟","饥肠辘辘","坚持不懈","见多识广","千军万马","千方百计","千姿百态","前功尽弃","轻而易举",
+  "全力以赴","全神贯注","如愿以偿","深思熟虑","生机勃勃","实事求是","硕果累累","谈笑风生","滔滔不绝","天长地久",
+  "天翻地覆","同心协力","万紫千红","温故知新","无微不至","喜出望外","心花怒放","心灵手巧","心旷神怡","胸有成竹",
+  "学富五车","学无止境","循序渐进","悬梁刺股","雪中送炭","哑口无言","严于律己","一帆风顺","一箭双雕","一落千丈",
+  "一往无前","一石二鸟","一视同仁","一鼓作气","一知半解","画蛇添足","守株待兔","刻舟求剑","掩耳盗铃","亡羊补牢",
+  "井底之蛙","叶公好龙","自相矛盾","狐假虎威","黔驴技穷","对牛弹琴","惊弓之鸟","杯弓蛇影","盲人摸象","买椟还珠",
+  "秀色可餐","秀外慧中","餐风露宿","中流砥柱","中规中矩"
+];
+
+function setTip(cls, text){
+  var tip = document.getElementById("tip");
+  tip.className = cls;
+  tip.innerText = text;
+}
+
+function check(){
+  if(gameOver) return;
+  var w = document.getElementById("ans").value.trim();
+
+  // 关卡1：非空
+  if(!w){ setTip("wrong","📝 请输入一个成语"); return; }
+  // 关卡2：长度
+  if(w.length < 4){ setTip("wrong","⚠️ 成语一般为 4 个字，请检查"); return; }
+  // 关卡3：是否真成语
+  if(chengyuBank.indexOf(w) < 0){ setTip("wrong","❌ 这不是成语哦，换一个试试"); return; }
+  // 关卡4：去重
+  if(used.indexOf(w) >= 0){ setTip("wrong","🔄 这个成语已经用过啦，换一个"); return; }
+  // 关卡5：接龙
+  if(w[0] === last){
+    score += 10;
+    used.push(w);
+    last = w[w.length - 1];
+    hintLevel = 0;                                   // 换题后重置提示进度
+    document.getElementById("btnHint").disabled = false;
+    document.getElementById("box").innerText = w;
+    document.getElementById("score").innerText = "得分：" + score + " / 100";
+    document.getElementById("ans").value = "";
+
+    if(score >= TARGET_SCORE){
+      gameOver = true;
+      document.getElementById("overlayText").innerText = "🎉 满分通关！共接了 " + (score/10) + " 个成语";
+      document.getElementById("overlay").classList.add("show");
+      document.getElementById("btnSubmit").disabled = true;
+      document.getElementById("btnHint").disabled = true;
+    } else {
+      setTip("right","✅ 接上了！下一个首字是「" + last + "」");
+    }
+  } else {
+    setTip("wrong","❌ 首字应为「" + last + "」");
+  }
+}
+
+// 提示按钮：前 2 次免费，之后每次真扣 5 分（可扣到负分）+ 逐字揭示
+function hint(){
+  if(gameOver) return;
+  var answer = null;
+  for(var i=0;i<chengyuBank.length;i++){
+    if(chengyuBank[i][0] === last && used.indexOf(chengyuBank[i]) < 0){
+      answer = chengyuBank[i];
+      break;
+    }
+  }
+  if(!answer){ setTip("wrong","💡 这局接到头啦，点右下角「🔄重开」换一局吧"); return; }
+
+  // 前 2 次免费（提示剩余次数），之后真的扣 5 分（允许负分）
+  var free = freeHintLeft > 0;
+  var costText;
+  if(free){
+    costText = (freeHintLeft === 2) ? "（免费，还剩1次）" : "（免费，最后一次）";
+    freeHintLeft--;
+  } else {
+    costText = "（-5分）";
+    score = score - 5;
+    document.getElementById("score").innerText = "得分：" + score + " / 100";
+  }
+
+  // 逐字揭示
+  hintLevel++;
+  if(hintLevel > 3) hintLevel = 3;
+  var shown = answer.slice(0, 1 + hintLevel);   // 首字 + 额外揭示
+  var masked = "□".repeat(4 - shown.length);
+  var display = shown + masked;
+
+  if(hintLevel >= 3){
+    setTip("right","💡 提示" + costText + "：答案就是「" + answer + "」，直接输入吧");
+    document.getElementById("btnHint").disabled = true;
+  } else {
+    setTip("right","💡 提示" + costText + "：" + display);
+  }
+}
+
+// 再来一局：重置状态
+function restart(){
+  last = "山";
+  score = 0;
+  used = ["愚公移山"];
+  gameOver = false;
+  hintLevel = 0;
+  freeHintLeft = 2;
+  document.getElementById("box").innerText = "愚公移山";
+  document.getElementById("score").innerText = "得分：0 / 100";
+  document.getElementById("ans").value = "";
+  document.getElementById("tip").innerText = "";
+  document.getElementById("tip").className = "";
+  document.getElementById("btnSubmit").disabled = false;
+  document.getElementById("btnHint").disabled = false;
+  document.getElementById("overlay").classList.remove("show");
+}
+</script>
+</body>
+</html>
