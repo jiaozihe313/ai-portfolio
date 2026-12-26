@@ -1,0 +1,45 @@
+ <!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>汉字笔顺练习器</title>
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+</head>
+<body>
+<h1>汉字笔顺练习器</h1>
+<div id="target"></div>
+<br>
+<button onclick="replay()">▶ 重播笔顺</button>
+<button onclick="startQuiz()">✏️ 描红测验</button>
+<p id="tip"></p >
+
+<script>
+// 修改1：换字符——原"人"改为教学常用字"木"
+var writer = HanziWriter.create('target', '木', {
+  width: 160, height: 160,
+  showCharacter: false, showOutline: true,
+  strokeAnimationSpeed: 1, delayBetweenStrokes: 300
+});
+writer.animateCharacter();
+
+// 修改2：加"重播"按钮——可反复看笔顺动画
+function replay() {
+  document.getElementById('tip').innerText = '';
+  writer.animateCharacter();
+}
+
+// 修改3：加"描红测验"——学生照着轮廓写，自动判笔顺对错
+function startQuiz() {
+  document.getElementById('tip').innerText = '请在轮廓里按笔顺描红';
+  writer.quiz({
+    onComplete: function(data) {
+      document.getElementById('tip').innerText = '完成！共 ' + data.totalMistakes + ' 处笔顺错误';
+    },
+    onMistake: function() {
+      document.getElementById('tip').innerText = '笔顺不对，再试一次';
+    }
+  });
+}
+</script>
+</body>
+</html>
