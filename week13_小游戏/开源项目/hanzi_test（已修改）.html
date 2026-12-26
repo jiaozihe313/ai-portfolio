@@ -1,45 +1,163 @@
- <!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<title>汉字笔顺练习器</title>
-<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>汉字笔顺练习器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f7f4ee;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 { color: #5b4636; margin-bottom: 6px; }
+    .subtitle { color: #8a7a6a; font-size: 14px; margin-bottom: 24px; }
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      padding: 24px;
+      text-align: center;
+    }
+    #character-target { margin: 0 auto; }
+    .buttons { margin-top: 20px; display: flex; gap: 12px; justify-content: center; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    #btn-replay { background: #4a90d9; color: #fff; }
+    #btn-quiz { background: #e8773a; color: #fff; }
+    button:hover { opacity: 0.85; transform: translateY(-1px); }
+    #hint { margin-top: 16px; color: #666; font-size: 14px; min-height: 20px; }
+    .footer { margin-top: 30px; color: #aaa; font-size: 12px; }
+  </style>
 </head>
 <body>
-<h1>汉字笔顺练习器</h1>
-<div id="target"></div>
-<br>
-<button onclick="replay()">▶ 重播笔顺</button>
-<button onclick="startQuiz()">✏️ 描红测验</button>
-<p id="tip"></p >
 
-<script>
-// 修改1：换字符——原"人"改为教学常用字"木"
-var writer = HanziWriter.create('target', '木', {
-  width: 160, height: 160,
-  showCharacter: false, showOutline: true,
-  strokeAnimationSpeed: 1, delayBetweenStrokes: 300
-});
-writer.animateCharacter();
+  <h1>汉字笔顺练习器</h1>
+  <div class="subtitle">跟着动画学写「木」字</div>
 
-// 修改2：加"重播"按钮——可反复看笔顺动画
-function replay() {
-  document.getElementById('tip').innerText = '';
-  writer.animateCharacter();
-}
+  <div class="card">
+    <div id="character-target"></div>
+    <div class="buttons">
+      <button id="btn-replay" onclick="replay()">▶ 重播笔顺</button>
+      <button id="btn-quiz" onclick="startQuiz()">✏️ 描红测验</button>
+    </div>
+    <p id="hint">点击「重播笔顺」看动画；点击「描红测验」在轮廓里按笔顺描红。</p >
+  </div>
 
-// 修改3：加"描红测验"——学生照着轮廓写，自动判笔顺对错
-function startQuiz() {
-  document.getElementById('tip').innerText = '请在轮廓里按笔顺描红';
-  writer.quiz({
-    onComplete: function(data) {
-      document.getElementById('tip').innerText = '完成！共 ' + data.totalMistakes + ' 处笔顺错误';
-    },
-    onMistake: function() {
-      document.getElementById('tip').innerText = '笔顺不对，再试一次';
+  <div class="footer">动画与笔顺数据由 Hanzi Writer 提供（MIT 许可）</div>
+
+  <script>
+    var hint = document.getElementById('hint');
+    var writer;
+
+    // 主库候选源：哪个能通就用哪个
+    var libSources = [
+      'https://cdn.bootcdn.net/ajax/libs/hanzi-writer/3.5.0/hanzi-writer.min.js',
+      'https://registry.npmmirror.com/hanzi-writer/3.5.0/files/dist/hanzi-writer.min.js',
+      'https://unpkg.com/hanzi-writer@3.5.0/dist/hanzi-writer.min.js',
+      'https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js'
+    ];
+
+    // 笔顺数据候选源：哪个能通就用哪个
+    function charDataLoader(char, onComplete) {
+      var sources = [
+        'https://registry.npmmirror.com/hanzi-writer-data/2.0/files/' + encodeURIComponent(char) + '.json',
+        'https://cdn.bootcdn.net/ajax/libs/hanzi-writer-data/2.0/' + encodeURIComponent(char) + '.json',
+        'https://unpkg.com/hanzi-writer-data@2.0/' + encodeURIComponent(char) + '.json',
+        'https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/' + encodeURIComponent(char) + '.json'
+      ];
+      function tryNext(i) {
+        if (i >= sources.length) { onComplete(null); return; }
+        fetch(sources[i])
+          .then(function (r) {
+            if (!r.ok) { throw new Error('HTTP ' + r.status); }
+            return r.json();
+          })
+          .then(function (data) { onComplete(data); })
+          .catch(function () { tryNext(i + 1); });
+      }
+      tryNext(0);
     }
-  });
-}
-</script>
+
+    // 依次尝试加载主库
+    function loadLib(i, done) {
+      if (typeof HanziWriter !== 'undefined') { done(); return; }
+      if (i >= libSources.length) { done(); return; }
+      var s = document.createElement('script');
+      s.src = libSources[i];
+      s.onload = function () { done(); };
+      s.onerror = function () { loadLib(i + 1, done); };
+      document.head.appendChild(s);
+    }
+
+    function init() {
+      writer = HanziWriter.create('character-target', '木', {
+        width: 300,
+        height: 300,
+        padding: 5,
+        strokeColor: '#333333',
+        radicalColor: '#168F16',
+        outlineColor: '#dddddd',
+        drawingColor: '#e8773a',
+        strokeAnimationSpeed: 1,
+        delayBetweenStrokes: 400,
+        charDataLoader: charDataLoader,
+        onLoadCharDataSuccess: function () {
+          hint.textContent = '笔顺数据加载成功！';
+        },
+        onLoadCharDataError: function () {
+          hint.textContent = '⚠ 笔顺数据加载失败：把测试结果发我，我帮你查。';
+        }
+      });
+      writer.animateCharacter();
+    }
+
+    function replay() {
+      if (!writer) { return; }
+      hint.textContent = '正在重播「木」的笔顺…';
+      writer.animateCharacter({
+        onComplete: function () {
+          hint.textContent = '播放完毕！点「描红测验」试试按笔顺描红。';
+        }
+      });
+    }
+
+    function startQuiz() {
+      if (!writer) { return; }
+      hint.textContent = '请按正确笔顺在轮廓里描红「木」字（第一笔：横）。';
+      writer.quiz({
+        onMistake: function () {
+          hint.textContent = '这笔描错了，松开鼠标重描一下～';
+        },
+        onCorrectStroke: function () {
+          hint.textContent = '对！继续描下一笔。';
+        },
+        onComplete: function () {
+          hint.textContent = '🎉 全部描完了，你太棒了！';
+        }
+      });
+    }
+
+    // 启动
+    hint.textContent = '正在加载动画引擎…';
+    loadLib(0, function () {
+      if (typeof HanziWriter !== 'undefined') {
+        init();
+      } else {
+        hint.textContent = '⚠ 4 个源全部失败：你的网络可能拦截了 CDN，把下面测试结果发我。';
+      }
+    });
+  </script>
 </body>
 </html>
