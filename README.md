@@ -1,16 +1,19 @@
-# 学科智能问答助手 v1.0 (14组 周家宏)
+# 华文小助手 Capstone v2.0
 
-## 功能
-基于RAG的学科问答助手，支持“纯对话”与“基于资料检索”两种模式。
+面向国际中文教学的 AI 智能助手，整合文本问答、看图写话（多模态）等能力。
 
-## 怎么装
-1. 运行 `pip install -r requirements.txt`
-2. 运行 `ollama pull qwen2.5:0.5b`
-3. 运行 `ollama pull nomic-embed-text`
-4. 确保根目录有 `.env` 文件并填入 `DEEPSEEK_API_KEY`
+## 安装
+1. 安装 Python 3.10+ 后，安装依赖：
+   pip install streamlit openai python-dotenv
+2. 在本地配置 .env（注意：不提交到仓库）：
+   DASHSCOPE_API_KEY=你的密钥
 
-## 怎么用
-在终端运行 `python assistant_v1.py`，程序会自动跑通三问三答。
+## 启动
+streamlit run app.py
+浏览器打开 http://localhost:8501
 
-## 已知问题
-未启动 Ollama 时，本地模式会报错。解决办法：启动 Ollama 或者将代码中的 prefer="local" 改为 prefer="api" 走云端。
+## 已知限制
+1. 语音转写功能暂未接入，需额外密钥与网络环境；
+2. 文本与图像能力依赖云端大模型（glm-4-flash / glm-4v-flash），需联网并配置密钥；
+3. 当前聚焦备课与出题场景，批量备课、学情追踪尚未实现；
+4. AI 生成内容为辅助建议，使用前需教师人工审核。
